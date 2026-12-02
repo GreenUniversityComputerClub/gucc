@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BlogPostCard as Card, type BlogCard } from "./blog-card";
+import { SelectItem } from "@/components/live-cursors";
 
 export type { BlogCard };
 
@@ -51,11 +52,11 @@ export function BlogBrowser({ posts, initialTag }: { posts: BlogCard[]; initialT
             <div className="flex flex-wrap justify-center gap-1.5" role="group" aria-label="Topics">
               {categories.length > 1 && categories.map((c) => (
                 <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(category === c ? null : c)}
-                  className={cn("min-h-9 rounded-full border px-3 text-sm transition-colors", category === c ? "border-emerald-700 bg-emerald-700 text-white" : "bg-card hover:bg-muted")}>{c}</button>
+                  className={cn("min-h-9 rounded-full border px-3 text-sm transition-colors", category === c ? "border-brand-700 bg-brand-700 text-white" : "bg-card hover:bg-muted")}>{c}</button>
               ))}
               {tags.map((t) => (
                 <button key={t} type="button" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}
-                  className={cn("min-h-9 rounded-full border px-3 text-sm transition-colors", tag === t ? "border-emerald-700 bg-emerald-700 text-white" : "bg-card text-muted-foreground hover:bg-muted")}>#{t}</button>
+                  className={cn("min-h-9 rounded-full border px-3 text-sm transition-colors", tag === t ? "border-brand-700 bg-brand-700 text-white" : "bg-card text-muted-foreground hover:bg-muted")}>#{t}</button>
               ))}
             </div>
           )}
@@ -73,7 +74,7 @@ export function BlogBrowser({ posts, initialTag }: { posts: BlogCard[]; initialT
         <>
           {first && !filtering && <Card p={first} featured eager />}
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {(filtering ? list : rest).slice(0, shown).map((p, i) => <Card key={p.id} p={p} eager={filtering && i < 3} />)}
+            {(filtering ? list : rest).slice(0, shown).map((p, i) => <SelectItem key={p.id}><Card p={p} eager={filtering && i < 3} /></SelectItem>)}
           </div>
           {(filtering ? list : rest).length > shown && (
             <div className="flex justify-center">
