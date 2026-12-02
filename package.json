@@ -91,6 +91,7 @@
   "overrides": {
     "@types/react": "19.0.10",
     "@types/react-dom": "19.0.4",
+    "cross-spawn": "^7.1.0",
     "dompurify": "^3.5.0"
   },
   "description": "Green University Computer Club website: Next.js frontend (Vercel) + Cloudflare Worker API with D1 and R2.",
