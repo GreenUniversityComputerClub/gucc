@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { animate, motion, motionValue, useAnimate, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +51,55 @@ const StageContext = createContext<((job: Job, options: JobOptions) => void) | n
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const prefersLessMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Each section is revealed by the cursors only once. The first time one starts (comes into view, even
+ * if the page is left before the typing finishes) its key is remembered, so navigating away and back
+ * never plays it again — new sections, with text not seen before, still animate. A section's key is its
+ * page path and its text, so the same card on a different page is treated as a different section, and a
+ * person added to a committee later animates on their own without the other 29 repeating.
+ *
+ * Stored in sessionStorage: a brand-new visit to the site shows each section once; from then on, moving
+ * between pages is instant. Swap `sessionStorage` for `localStorage` below to remember it across visits
+ * (then it animates only on someone's very first time on the site, ever).
+ */
+const REVEALED_KEY = "gucc:cursor-revealed";
+let revealedCache: Set<string> | null = null;
+function revealedStore(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+function revealedSet(): Set<string> {
+  if (revealedCache) return revealedCache;
+  try {
+    revealedCache = new Set<string>(JSON.parse(revealedStore()?.getItem(REVEALED_KEY) ?? "[]"));
+  } catch {
+    revealedCache = new Set<string>();
+  }
+  return revealedCache;
+}
+/** Has this section already been revealed this session? */
+function hasRevealed(key: string): boolean {
+  return revealedSet().has(key);
+}
+/** Remember that this section has been revealed, so it never animates again. */
+function markRevealed(key: string): void {
+  const set = revealedSet();
+  if (set.has(key)) return;
+  set.add(key);
+  try {
+    revealedStore()?.setItem(REVEALED_KEY, JSON.stringify([...set]));
+  } catch {
+    // Private mode or a full quota: the in-memory set still stops replays for this page's lifetime.
+  }
+}
+/** A section's identity: the page it is on and (the start of) its text. */
+function revealKey(pathname: string, text: string | null | undefined): string {
+  return `${pathname}::${(text ?? "").replace(/\s+/g, " ").trim().slice(0, 100)}`;
+}
 
 /** The site's <main>, and the crew that works in it. */
 export function SelectionStage({ id, className, children }: { id?: string; className?: string; children: ReactNode }) {
@@ -218,6 +268,7 @@ function blankText(el: HTMLElement) {
  */
 export function SelectItem({ children, className }: { children: ReactNode; className?: string }) {
   const enqueue = useContext(StageContext);
+  const pathname = usePathname();
   const [scope, run] = useAnimate<HTMLDivElement>();
   const outer = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ duration: number; color: string; leaving: boolean } | null>(null);
@@ -227,6 +278,9 @@ export function SelectItem({ children, className }: { children: ReactNode; class
     const wrap = outer.current;
     if (!enqueue || !el || !wrap || prefersLessMotion()) return;
     if (wrap.getBoundingClientRect().top < window.innerHeight * 0.72) return;
+    // Already revealed this session: show it at once, no cursor, no re-typing.
+    const key = revealKey(pathname, el.textContent);
+    if (hasRevealed(key)) return;
     const closed = "inset(0% 100% 100% 0%)";
     el.style.clipPath = closed;
     const text = blankText(el);
@@ -243,6 +297,7 @@ export function SelectItem({ children, className }: { children: ReactNode; class
       ([entry]) => {
         if (!entry?.isIntersecting) return;
         io.disconnect();
+        markRevealed(key); // Counts as revealed the moment it starts, even if the page is left mid-way.
         enqueue(async (worker: Worker) => {
           const { glide, origin, fast, color, pace } = worker;
           if (!alive) return;
@@ -279,7 +334,7 @@ export function SelectItem({ children, className }: { children: ReactNode; class
       io.disconnect();
       finishAll();
     };
-  }, [enqueue, run, scope]);
+  }, [enqueue, run, scope, pathname]);
 
   return (
     <div ref={outer} className={cn("relative h-full", className)}>
@@ -308,6 +363,7 @@ const CSS_EASE = "cubic-bezier(0.65, 0, 0.35, 1)";
  */
 export function SelectAll({ selector, children }: { selector: string; children: ReactNode }) {
   const enqueue = useContext(StageContext);
+  const pathname = usePathname();
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -321,6 +377,9 @@ export function SelectAll({ selector, children }: { selector: string; children: 
       if (!el.getClientRects().length || at.top < window.innerHeight * 0.72) continue;
       // Off to the side in a swipe row: nobody would see it worked on, so it simply waits there, ready.
       if (at.left >= window.innerWidth || at.right <= 0) continue;
+      // Already revealed this session: leave it as it is.
+      const key = revealKey(pathname, el.textContent);
+      if (hasRevealed(key)) continue;
       const closed = "inset(0% 100% 100% 0%)";
       let alive = true;
       el.style.animation = "none"; // Any scroll-driven entrance of its own gives way while it's worked on.
@@ -335,6 +394,7 @@ export function SelectAll({ selector, children }: { selector: string; children: 
         ([entry]) => {
           if (!entry?.isIntersecting) return;
           io.disconnect();
+          markRevealed(key); // Revealed from the moment it starts.
           enqueue(async (worker: Worker) => {
             const { glide, origin, stage, fast, color, pace } = worker;
             if (!alive) return;
@@ -376,7 +436,7 @@ export function SelectAll({ selector, children }: { selector: string; children: 
       });
     }
     return () => stops.forEach((stop) => stop());
-  }, [enqueue, selector]);
+  }, [enqueue, selector, pathname]);
 
   return (
     <div ref={root} className="contents">
@@ -392,6 +452,7 @@ export function SelectAll({ selector, children }: { selector: string; children: 
  */
 export function WriteText({ text, className, immediate, msPerChar = 30 }: { text: string; className?: string; immediate?: boolean; msPerChar?: number }) {
   const enqueue = useContext(StageContext);
+  const pathname = usePathname();
   const root = useRef<HTMLSpanElement>(null);
   const shown = useRef<HTMLSpanElement>(null);
   const caret = useRef<HTMLSpanElement>(null);
@@ -401,6 +462,9 @@ export function WriteText({ text, className, immediate, msPerChar = 30 }: { text
     const [a, b, m, w] = [shown.current, rest.current, caret.current, root.current];
     if (!enqueue || !a || !b || !m || !w || prefersLessMotion()) return;
     if (!immediate && w.getBoundingClientRect().top < window.innerHeight * 0.72) return;
+    // Already written out this session: the text is already in place, so leave it.
+    const key = revealKey(pathname, text);
+    if (hasRevealed(key)) return;
     const finish = () => {
       a.textContent = text;
       b.textContent = "";
@@ -438,6 +502,7 @@ export function WriteText({ text, className, immediate, msPerChar = 30 }: { text
         });
       }, { alive: () => alive, first: immediate });
     if (immediate) {
+      markRevealed(key);
       start();
       return () => {
         alive = false;
@@ -448,6 +513,7 @@ export function WriteText({ text, className, immediate, msPerChar = 30 }: { text
       ([entry]) => {
         if (!entry?.isIntersecting) return;
         io.disconnect();
+        markRevealed(key); // Revealed from the moment it starts.
         start();
       },
       { rootMargin: START_LINE },
@@ -458,7 +524,7 @@ export function WriteText({ text, className, immediate, msPerChar = 30 }: { text
       io.disconnect();
       finish();
     };
-  }, [enqueue, immediate, msPerChar, text]);
+  }, [enqueue, immediate, msPerChar, text, pathname]);
 
   return (
     <span ref={root} data-no-write className={className}>
