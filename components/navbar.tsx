@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   ArrowRight, ArrowUpRight, Bell, CalendarDays, ChevronDown, Facebook, Github, Handshake, Home, Instagram, LayoutDashboard, LayoutGrid, Linkedin, LogIn, LogOut, Mail,
-  MessageSquare, Newspaper, User, UserPlus, Users, Youtube,
+  MessageSquare, Newspaper, Trophy, User, UserPlus, Users, Youtube,
 } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import Image from "next/image";
