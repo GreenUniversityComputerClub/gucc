@@ -134,7 +134,10 @@ export default async function RootLayout({
           <NavProgress />
           <div className="flex min-h-screen flex-col">
             <Navbar executivesHref={executivesYear ? `/executives/${executivesYear}` : "/executives"}
-              services={(services?.items ?? []).filter((i) => i.visible !== false && typeof i.href === "string" && i.href.startsWith("/"))} />
+              services={[
+                { label: "Routine Scheduler", href: "/scheduler", description: "Build a conflict-free class routine for Spring 2027" },
+                ...(services?.items ?? []).filter((i) => i.visible !== false && typeof i.href === "string" && i.href.startsWith("/")),
+              ].filter((item, index, items) => items.findIndex((other) => other.href === item.href) === index)} />
             <SelectionStage id="main-content" className="flex-1">{children}</SelectionStage>
             <Footer />
             <FloatingChatbot />
