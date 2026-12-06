@@ -183,19 +183,21 @@ export default function ScheduleView({ selectedCourses, courses }: ScheduleViewP
 
   // Mobile view for the schedule - add mobile-only class for export identification
   const renderMobileSchedule = (days: string[], timeSlots: string[]) => {
+    const coursesByDayAndSlot = computeCoursesByDayAndSlot(days, timeSlots)
+
     return (
       <div className="space-y-4 mobile-only">
         {days.map((day) => (
-          <div key={`mobile-day-${day}`} className="border rounded-md overflow-hidden">
-            <div className="bg-muted p-2 font-medium text-center">{day}</div>
-            <div className="divide-y">
+          <div key={`mobile-day-${day}`} className="border border-slate-300 rounded-md overflow-hidden bg-white">
+            <div className="bg-slate-100 text-slate-900 p-2 font-semibold text-center">{day}</div>
+            <div className="divide-y divide-slate-200">
               {timeSlots.map((timeSlot) => {
                 const slotKey = `${day}-${timeSlot}`
-                const coursesForSlot = computeCoursesByDayAndSlot(days, timeSlots).get(slotKey) || []
+                const coursesForSlot = coursesByDayAndSlot.get(slotKey) || []
 
                 return (
                   <div key={`mobile-${slotKey}`} className="p-2">
-                    <div className="text-xs text-muted-foreground mb-1">{timeSlot}</div>
+                    <div className="text-xs text-slate-600 mb-1">{timeSlot}</div>
                     {coursesForSlot.length > 0 ? (
                       <div className="space-y-2">
                         {coursesForSlot.map((courseInfo) => (
@@ -206,14 +208,14 @@ export default function ScheduleView({ selectedCourses, courses }: ScheduleViewP
                             <p className={`font-medium ${getDepartmentTextColor(courseInfo.courseCode)}`}>
                               {courseInfo.title}
                             </p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-xs text-slate-700">
                               {courseInfo.section} • {courseInfo.room || "TBA"}
                             </p>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <div className="h-4 text-xs text-muted-foreground italic">No classes</div>
+                      <div className="h-4 text-xs text-slate-500 italic">No classes</div>
                     )}
                   </div>
                 )
@@ -238,12 +240,12 @@ export default function ScheduleView({ selectedCourses, courses }: ScheduleViewP
       <div className="overflow-x-auto desktop-view w-full">
         <Table className="desktop-export-table w-full table-fixed">
           <TableHeader>
-            <TableRow>
-              <TableHead className="w-[60px] min-w-[60px]">Day</TableHead>
+            <TableRow className="bg-slate-100 hover:bg-slate-100 border-b border-slate-300">
+              <TableHead className="w-[60px] min-w-[60px] text-slate-900 font-semibold">Day</TableHead>
               {timeSlots.map((timeSlot) => (
                 <TableHead
                   key={`header-${timeSlot}`}
-                  className="h-10 text-center text-xs whitespace-nowrap"
+                  className="h-10 text-center text-xs whitespace-nowrap text-slate-900 font-semibold"
                   style={{ width: `${(100 - 5) / timeSlots.length}%` }} // Equal width for all time slots
                 >
                   {timeSlot}
@@ -256,8 +258,10 @@ export default function ScheduleView({ selectedCourses, courses }: ScheduleViewP
               const coveredSlots = new Set<number>()
 
               return (
-                <TableRow key={`day-${day}`}>
-                  <TableCell className="font-medium text-center w-[60px]">{day}</TableCell>
+                <TableRow key={`day-${day}`} className="border-b border-slate-200">
+                  <TableCell className="font-semibold text-center w-[60px] bg-slate-50 text-slate-900">
+                    {day}
+                  </TableCell>
                   {timeSlots.map((timeSlot, slotIndex) => {
                     if (coveredSlots.has(slotIndex)) {
                       return null
@@ -307,7 +311,7 @@ export default function ScheduleView({ selectedCourses, courses }: ScheduleViewP
                               {courseInfo.title}
                             </p>
                             <p
-                              className="text-xs text-muted-foreground mt-1"
+                              className="text-xs text-slate-700 mt-1"
                               style={{
                                 wordBreak: "break-word",
                                 whiteSpace: "normal",
